@@ -1,0 +1,675 @@
+{% extends "base.html" %}
+
+{% block title %}Visualización de Horarios{% endblock %}
+
+{% block extra_css %}
+<style>
+    .timetable {
+        display: grid;
+        grid-template-columns: 80px repeat({{ dias|length }}, 1fr);
+        gap: 1px;
+        background: #dee2e6;
+        border: 1px solid #dee2e6;
+        border-radius: 8px;
+        overflow: hidden;
+    }
+    
+    .timetable-header {
+        background: #2c3e50;
+        color: white;
+        padding: 15px;
+        text-align: center;
+        font-weight: bold;
+    }
+    
+    .time-cell {
+        background: #34495e;
+        color: white;
+        padding: 10px;
+        text-align: center;
+        font-size: 12px;
+    }
+    
+    .day-cell {
+        background: white;
+        min-height: 80px;
+        padding: 5px;
+        position: relative;
+    }
+    
+    .event {
+        position: absolute;
+        left: 1px;
+        right: 1px;
+        padding: 5px;
+        border-radius: 4px;
+        color: white;
+        font-size: 12px;
+        overflow: hidden;
+        cursor: pointer;
+        transition: all 0.3s;
+        z-index: 1;
+    }
+    
+    .event:hover {
+        transform: scale(1.02);
+        z-index: 2;
+        box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+    }
+    
+    .event-content {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+    }
+    
+    .event-title {
+        font-weight: bold;
+        font-size: 11px;
+        margin-bottom: 2px;
+    }
+    
+    .event-details {
+        font-size: 10px;
+        opacity: 0.9;
+        flex-grow: 1;
+    }
+    
+    .filters-panel {
+        background: white;
+        border-radius: 8px;
+        padding: 15px;
+        margin-bottom: 20px;
+    }
+    
+    .legend-item {
+        display: inline-block;
+        width: 15px;
+        height: 15px;
+        border-radius: 3px;
+        margin-right: 5px;
+    }
+    
+    .export-buttons .btn {
+        margin: 2px;
+    }
+    
+    /* Colores por nivel */
+    .event-nivel-pregrado { background: linear-gradient(135deg, #3498db, #2980b9); }
+    .event-nivel-maestria { background: linear-gradient(135deg, #2ecc71, #27ae60); }
+    .event-nivel-doctorado { background: linear-gradient(135deg, #9b59b6, #8e44ad); }
+    .event-nivel-diplomado { background: linear-gradient(135deg, #f39c12, #d35400); }
+    .event-nivel-curso { background: linear-gradient(135deg, #e74c3c, #c0392b); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col">
+            <h1><i class="fas fa-calendar-alt"></i> Visualización de Horarios</h1>
+            <p class="text-muted">Visualiza y gestiona los horarios del centro educativo</p>
+        </div>
+    </div>
+    
+    <!-- Filtros y controles -->
+    <div class="filters-panel">
+        <div class="row align-items-center">
+            <div class="col-md-3">
+                <label class="form-label">Tipo de Vista</label>
+                <select class="form-select" id="viewType" onchange="cambiarVista()">
+                    <option value="general" {% if tipo == 'general' %}selected{% endif %}>General</option>
+                    <option value="salon" {% if tipo == 'salon' %}selected{% endif %}>Por Salón</option>
+                    <option value="profesor" {% if tipo == 'profesor' %}selected{% endif %}>Por Profesor</option>
+                    <option value="grupo">Por Grupo</option>
+                </select>
+            </div>
+            
+            <div class="col-md-3" id="salonSelector" {% if tipo != 'salon' %}style="display: none;"{% endif %}>
+                <label class="form-label">Seleccionar Salón</label>
+                <select class="form-select" id="selectSalon" onchange="cargarHorarioSalon()">
+                    <option value="">-- Todos los salones --</option>
+                    <!-- Se llenará con JavaScript -->
+                </select>
+            </div>
+            
+            <div class="col-md-3" id="profesorSelector" {% if tipo != 'profesor' %}style="display: none;"{% endif %}>
+                <label class="form-label">Seleccionar Profesor</label>
+                <select class="form-select" id="selectProfesor" onchange="cargarHorarioProfesor()">
+                    <option value="">-- Todos los profesores --</option>
+                    <!-- Se llenará con JavaScript -->
+                </select>
+            </div>
+            
+            <div class="col-md-3">
+                <label class="form-label">Mostrar</label>
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="showConflicts" checked>
+                    <label class="form-check-label" for="showConflicts">
+                        Conflictos
+                    </label>
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="showEmpty" checked>
+                    <label class="form-check-label" for="showEmpty">
+                        Horarios vacíos
+                    </label>
+                </div>
+            </div>
+        </div>
+        
+        <div class="row mt-3">
+            <div class="col-md-6">
+                <div class="export-buttons">
+                    <button class="btn btn-sm btn-outline-primary" onclick="exportarHorario('pdf')">
+                        <i class="fas fa-file-pdf"></i> PDF
+                    </button>
+                    <button class="btn btn-sm btn-outline-success" onclick="exportarHorario('excel')">
+                        <i class="fas fa-file-excel"></i> Excel
+                    </button>
+                    <button class="btn btn-sm btn-outline-info" onclick="exportarHorario('json')">
+                        <i class="fas fa-file-code"></i> JSON
+                    </button>
+                    <button class="btn btn-sm btn-outline-secondary" onclick="imprimirHorario()">
+                        <i class="fas fa-print"></i> Imprimir
+                    </button>
+                </div>
+            </div>
+            
+            <div class="col-md-6 text-end">
+                <div class="legend">
+                    <strong>Leyenda:</strong>
+                    <span class="legend-item" style="background: #3498db;"></span> Pregrado
+                    <span class="legend-item" style="background: #2ecc71;"></span> Maestría
+                    <span class="legend-item" style="background: #9b59b6;"></span> Doctorado
+                    <span class="legend-item" style="background: #f39c12;"></span> Diplomado
+                    <span class="legend-item" style="background: #e74c3c;"></span> Curso
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Horario principal -->
+    <div class="card">
+        <div class="card-header">
+            <div class="d-flex justify-content-between align-items-center">
+                <h5 class="mb-0" id="scheduleTitle">
+                    {% if tipo == 'profesor' %}
+                    Horario del Profesor
+                    {% elif tipo == 'salon' %}
+                    Horario del Salón
+                    {% else %}
+                    Horario General
+                    {% endif %}
+                </h5>
+                <div>
+                    <button class="btn btn-sm btn-outline-primary" onclick="anteriorSemana()">
+                        <i class="fas fa-chevron-left"></i> Anterior
+                    </button>
+                    <span class="mx-2" id="currentWeek">Semana actual</span>
+                    <button class="btn btn-sm btn-outline-primary" onclick="siguienteSemana()">
+                        Siguiente <i class="fas fa-chevron-right"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+        <div class="card-body p-0">
+            <div class="timetable" id="timetable">
+                <!-- Encabezados de días -->
+                <div class="timetable-header">Hora</div>
+                {% for dia in dias %}
+                <div class="timetable-header">{{ dia }}</div>
+                {% endfor %}
+                
+                <!-- Filas de horarios -->
+                {% for horario in horarios %}
+                <div class="time-cell">{{ horario }}</div>
+                
+                {% for dia in dias %}
+                <div class="day-cell" id="cell-{{ dia }}-{{ loop.index0 }}">
+                    <!-- Eventos se insertarán con JavaScript -->
+                </div>
+                {% endfor %}
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    
+    <!-- Estadísticas -->
+    <div class="row mt-4">
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <h3 id="totalClasses">0</h3>
+                    <p class="text-muted mb-0">Clases programadas</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <h3 id="utilizationRate">0%</h3>
+                    <p class="text-muted mb-0">Tasa de utilización</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <h3 id="conflictCount">0</h3>
+                    <p class="text-muted mb-0">Conflictos detectados</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <h3 id="roomCount">0</h3>
+                    <p class="text-muted mb-0">Salones utilizados</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Lista detallada -->
+    <div class="card mt-4">
+        <div class="card-header">
+            <h5 class="mb-0">Detalles de las Asignaciones</h5>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover" id="assignmentsTable">
+                    <thead>
+                        <tr>
+                            <th>Día</th>
+                            <th>Horario</th>
+                            <th>Grupo</th>
+                            <th>Salón</th>
+                            <th>Profesor</th>
+                            <th>Estudiantes</th>
+                            <th>Nivel</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="assignmentsBody">
+                        <!-- Se llenará con JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para detalles del evento -->
+<div class="modal fade" id="eventModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Detalles de la Asignación</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="eventModalBody">
+                <!-- Los detalles se cargarán aquí -->
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                <button type="button" class="btn btn-primary" onclick="editarAsignacion()">Editar</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let currentView = '{{ tipo }}';
+let currentWeek = 0;
+let allAssignments = [];
+
+document.addEventListener('DOMContentLoaded', function() {
+    cargarDatosIniciales();
+    renderizarHorario();
+    actualizarEstadisticas();
+    
+    // Cargar selectores dinámicos
+    if (currentView === 'salon') {
+        cargarSelectorSalones();
+    } else if (currentView === 'profesor') {
+        cargarSelectorProfesores();
+    }
+});
+
+function cargarDatosIniciales() {
+    // Convertir datos del servidor a formato usable
+    allAssignments = [];
+    
+    {% for dia, horarios_dia in horario_organizado.items() %}
+        {% for horario, asignaciones in horarios_dia.items() %}
+            {% for asignacion in asignaciones %}
+                allAssignments.push({
+                    id: {{ asignacion.id }},
+                    dia: "{{ dia }}",
+                    horario: "{{ horario }}",
+                    grupo: "{{ asignacion.grupo_nombre }}",
+                    salon: "{{ asignacion.salon_nombre }}",
+                    profesor: "{{ asignacion.profesor_nombre or 'Sin asignar' }}",
+                    estudiantes: {{ asignacion.num_estudiantes }},
+                    nivel: "{{ asignacion.nivel }}",
+                    ubicacion: "{{ asignacion.ubicacion }}",
+                    capacidad: {{ asignacion.capacidad or 0 }},
+                    color: getColorByNivel("{{ asignacion.nivel }}")
+                });
+            {% endfor %}
+        {% endfor %}
+    {% endfor %}
+}
+
+function getColorByNivel(nivel) {
+    const colors = {
+        'Pregrado': '#3498db',
+        'Maestría': '#2ecc71',
+        'Doctorado': '#9b59b6',
+        'Diplomado': '#f39c12',
+        'Curso': '#e74c3c'
+    };
+    return colors[nivel] || '#95a5a6';
+}
+
+function renderizarHorario() {
+    // Limpiar celdas
+    document.querySelectorAll('.day-cell').forEach(cell => {
+        cell.innerHTML = '';
+    });
+    
+    // Calcular posición y altura de cada evento
+    const timeSlots = {{ horarios|tojson }};
+    const slotHeight = 80; // Altura de cada slot en px
+    const startHour = 7; // Hora de inicio
+    
+    allAssignments.forEach(event => {
+        const timeRange = event.horario.split('-');
+        const startTime = timeRange[0];
+        const endTime = timeRange[1];
+        
+        // Calcular posición vertical
+        const [startHour, startMinute] = startTime.split(':').map(Number);
+        const [endHour, endMinute] = endTime.split(':').map(Number);
+        
+        const startMinutes = (startHour - 7) * 60 + startMinute;
+        const endMinutes = (endHour - 7) * 60 + endMinute;
+        const duration = endMinutes - startMinutes;
+        
+        const top = (startMinutes / 60) * slotHeight;
+        const height = (duration / 60) * slotHeight;
+        
+        // Encontrar celda
+        const dayIndex = {{ dias|tojson }}.indexOf(event.dia);
+        const timeIndex = timeSlots.indexOf(event.horario);
+        
+        if (dayIndex !== -1 && timeIndex !== -1) {
+            const cell = document.getElementById(`cell-${event.dia}-${timeIndex}`);
+            if (cell) {
+                const eventElement = document.createElement('div');
+                eventElement.className = `event event-nivel-${event.nivel.toLowerCase()}`;
+                eventElement.style.top = `${top}px`;
+                eventElement.style.height = `${height}px`;
+                eventElement.title = `${event.grupo} - ${event.salon}`;
+                eventElement.onclick = () => mostrarDetallesEvento(event);
+                
+                eventElement.innerHTML = `
+                    <div class="event-content">
+                        <div class="event-title">${event.grupo}</div>
+                        <div class="event-details">
+                            ${event.salon}<br>
+                            ${event.profesor}
+                        </div>
+                    </div>
+                `;
+                
+                cell.appendChild(eventElement);
+            }
+        }
+    });
+    
+    // Actualizar lista detallada
+    actualizarListaAsignaciones();
+}
+
+function actualizarListaAsignaciones() {
+    const tbody = document.getElementById('assignmentsBody');
+    tbody.innerHTML = '';
+    
+    allAssignments.forEach(asignacion => {
+        const row = document.createElement('tr');
+        row.innerHTML = `
+            <td>${asignacion.dia}</td>
+            <td>${asignacion.horario}</td>
+            <td><strong>${asignacion.grupo}</strong></td>
+            <td>${asignacion.salon}</td>
+            <td>${asignacion.profesor}</td>
+            <td><span class="badge bg-secondary">${asignacion.estudiantes}</span></td>
+            <td><span class="badge" style="background: ${asignacion.color}">${asignacion.nivel}</span></td>
+            <td>
+                <button class="btn btn-sm btn-outline-primary" onclick="mostrarDetallesEvento(${JSON.stringify(asignacion).replace(/"/g, '&quot;')})">
+                    <i class="fas fa-eye"></i>
+                </button>
+                <button class="btn btn-sm btn-outline-warning" onclick="editarAsignacion(${asignacion.id})">
+                    <i class="fas fa-edit"></i>
+                </button>
+            </td>
+        `;
+        tbody.appendChild(row);
+    });
+}
+
+function mostrarDetallesEvento(event) {
+    const modalBody = document.getElementById('eventModalBody');
+    
+    let html = `
+        <div class="row">
+            <div class="col-md-6">
+                <strong>Grupo:</strong><br>
+                ${event.grupo}
+            </div>
+            <div class="col-md-6">
+                <strong>Salón:</strong><br>
+                ${event.salon}
+            </div>
+        </div>
+        <hr>
+        <div class="row">
+            <div class="col-md-6">
+                <strong>Horario:</strong><br>
+                ${event.dia}, ${event.horario}
+            </div>
+            <div class="col-md-6">
+                <strong>Profesor:</strong><br>
+                ${event.profesor}
+            </div>
+        </div>
+        <hr>
+        <div class="row">
+            <div class="col-md-6">
+                <strong>Estudiantes:</strong><br>
+                <span class="badge bg-secondary">${event.estudiantes}</span>
+            </div>
+            <div class="col-md-6">
+                <strong>Nivel:</strong><br>
+                <span class="badge" style="background: ${event.color}">${event.nivel}</span>
+            </div>
+        </div>
+    `;
+    
+    if (event.ubicacion) {
+        html += `
+            <hr>
+            <div class="row">
+                <div class="col-md-12">
+                    <strong>Ubicación:</strong><br>
+                    ${event.ubicacion}
+                </div>
+            </div>
+        `;
+    }
+    
+    modalBody.innerHTML = html;
+    
+    // Guardar ID del evento en el modal
+    modalBody.dataset.eventId = event.id;
+    
+    const modal = new bootstrap.Modal(document.getElementById('eventModal'));
+    modal.show();
+}
+
+function editarAsignacion(eventId) {
+    if (!eventId) {
+        eventId = document.getElementById('eventModalBody').dataset.eventId;
+    }
+    
+    // Redirigir a página de edición
+    window.location.href = `/asignaciones/editar/${eventId}`;
+}
+
+function cambiarVista() {
+    const viewType = document.getElementById('viewType').value;
+    currentView = viewType;
+    
+    // Mostrar/ocultar selectores
+    document.getElementById('salonSelector').style.display = 
+        viewType === 'salon' ? 'block' : 'none';
+    document.getElementById('profesorSelector').style.display = 
+        viewType === 'profesor' ? 'block' : 'none';
+    
+    // Actualizar título
+    const titles = {
+        'general': 'Horario General',
+        'salon': 'Horario del Salón',
+        'profesor': 'Horario del Profesor',
+        'grupo': 'Horario del Grupo'
+    };
+    document.getElementById('scheduleTitle').textContent = titles[viewType] || 'Horario';
+    
+    // Cargar datos según la vista
+    if (viewType === 'salon') {
+        if (!document.getElementById('selectSalon').options.length > 1) {
+            cargarSelectorSalones();
+        }
+    } else if (viewType === 'profesor') {
+        if (!document.getElementById('selectProfesor').options.length > 1) {
+            cargarSelectorProfesores();
+        }
+    } else {
+        // Recargar página con nueva vista
+        window.location.href = `/horarios?tipo=${viewType}`;
+    }
+}
+
+function cargarSelectorSalones() {
+    fetch('/api/salones')
+        .then(response => response.json())
+        .then(salones => {
+            const select = document.getElementById('selectSalon');
+            select.innerHTML = '<option value="">-- Todos los salones --</option>';
+            
+            salones.forEach(salon => {
+                const option = document.createElement('option');
+                option.value = salon.id;
+                option.textContent = `${salon.codigo} - ${salon.nombre} (Cap: ${salon.capacidad})`;
+                select.appendChild(option);
+            });
+        });
+}
+
+function cargarSelectorProfesores() {
+    fetch('/api/profesores')
+        .then(response => response.json())
+        .then(profesores => {
+            const select = document.getElementById('selectProfesor');
+            select.innerHTML = '<option value="">-- Todos los profesores --</option>';
+            
+            profesores.forEach(profesor => {
+                const option = document.createElement('option');
+                option.value = profesor.id;
+                option.textContent = `${profesor.codigo} - ${profesor.nombre_completo}`;
+                select.appendChild(option);
+            });
+        });
+}
+
+function cargarHorarioSalon() {
+    const salonId = document.getElementById('selectSalon').value;
+    if (salonId) {
+        window.location.href = `/horarios?tipo=salon&salon_id=${salonId}`;
+    }
+}
+
+function cargarHorarioProfesor() {
+    const profesorId = document.getElementById('selectProfesor').value;
+    if (profesorId) {
+        window.location.href = `/horarios?tipo=profesor&profesor_id=${profesorId}`;
+    }
+}
+
+function exportarHorario(formato) {
+    let url = `/api/horarios/exportar?formato=${formato}`;
+    
+    if (currentView === 'salon') {
+        const salonId = document.getElementById('selectSalon').value;
+        if (salonId) {
+            url += `&salon_id=${salonId}`;
+        }
+    } else if (currentView === 'profesor') {
+        const profesorId = document.getElementById('selectProfesor').value;
+        if (profesorId) {
+            url += `&profesor_id=${profesorId}`;
+        }
+    }
+    
+    window.location.href = url;
+}
+
+function imprimirHorario() {
+    window.print();
+}
+
+function anteriorSemana() {
+    currentWeek--;
+    actualizarSemana();
+}
+
+function siguienteSemana() {
+    currentWeek++;
+    actualizarSemana();
+}
+
+function actualizarSemana() {
+    const now = new Date();
+    const firstDay = new Date(now.setDate(now.getDate() + currentWeek * 7 - now.getDay() + 1));
+    const lastDay = new Date(now.setDate(now.getDate() + 6));
+    
+    document.getElementById('currentWeek').textContent = 
+        `Semana ${firstDay.toLocaleDateString()} - ${lastDay.toLocaleDateString()}`;
+}
+
+function actualizarEstadisticas() {
+    const totalClasses = allAssignments.length;
+    const uniqueRooms = new Set(allAssignments.map(a => a.salon)).size;
+    const totalSlots = {{ dias|length }} * {{ horarios|length }};
+    const utilizationRate = totalSlots > 0 ? Math.round((totalClasses / totalSlots) * 100) : 0;
+    
+    // Detectar conflictos (mismo salón y horario)
+    const conflicts = {};
+    allAssignments.forEach(a => {
+        const key = `${a.salon}-${a.dia}-${a.horario}`;
+        conflicts[key] = (conflicts[key] || 0) + 1;
+    });
+    
+    const conflictCount = Object.values(conflicts).filter(count => count > 1).length;
+    
+    document.getElementById('totalClasses').textContent = totalClasses;
+    document.getElementById('utilizationRate').textContent = `${utilizationRate}%`;
+    document.getElementById('conflictCount').textContent = conflictCount;
+    document.getElementById('roomCount').textContent = uniqueRooms;
+}
+</script>
+{% endblock %}

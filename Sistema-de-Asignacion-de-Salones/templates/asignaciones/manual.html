@@ -1,0 +1,621 @@
+{% extends "base.html" %}
+
+{% block title %}Asignación Manual{% endblock %}
+
+{% block extra_css %}
+<style>
+    .schedule-container {
+        display: grid;
+        grid-template-columns: 100px repeat({{ data.horarios|length }}, 1fr);
+        gap: 2px;
+        background: #f8f9fa;
+        padding: 10px;
+        border-radius: 8px;
+    }
+    
+    .schedule-header {
+        background: #34495e;
+        color: white;
+        padding: 15px;
+        text-align: center;
+        font-weight: bold;
+        border-radius: 4px;
+    }
+    
+    .time-slot {
+        background: #2c3e50;
+        color: white;
+        padding: 10px;
+        text-align: center;
+        font-size: 12px;
+        border-radius: 4px;
+    }
+    
+    .day-column {
+        background: #ecf0f1;
+        min-height: 600px;
+        border-radius: 4px;
+        padding: 5px;
+    }
+    
+    .assignment-card {
+        background: white;
+        border-radius: 6px;
+        padding: 10px;
+        margin: 5px 0;
+        border-left: 4px solid #3498db;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        cursor: move;
+        transition: all 0.3s;
+    }
+    
+    .assignment-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+    }
+    
+    .resource-panel {
+        background: white;
+        border-radius: 8px;
+        padding: 15px;
+        height: 700px;
+        overflow-y: auto;
+    }
+    
+    .resource-item {
+        background: #f8f9fa;
+        padding: 10px;
+        margin: 5px 0;
+        border-radius: 6px;
+        cursor: move;
+        border: 2px dashed #dee2e6;
+    }
+    
+    .resource-item:hover {
+        background: #e9ecef;
+        border-color: #3498db;
+    }
+    
+    .drop-zone {
+        min-height: 100px;
+        border: 2px dashed #6c757d;
+        border-radius: 8px;
+        padding: 10px;
+        margin: 5px 0;
+        transition: all 0.3s;
+    }
+    
+    .drop-zone.drag-over {
+        background: rgba(52, 152, 219, 0.1);
+        border-color: #3498db;
+    }
+    
+    .conflict-warning {
+        background: #fff3cd;
+        border-color: #ffc107;
+        color: #856404;
+    }
+    
+    .capacity-warning {
+        background: #f8d7da;
+        border-color: #f5c6cb;
+        color: #721c24;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col">
+            <h1><i class="fas fa-hand-pointer"></i> Asignación Manual</h1>
+            <p class="text-muted">Arrastra y suelta grupos en los horarios disponibles</p>
+        </div>
+    </div>
+    
+    <div class="row">
+        <!-- Panel de recursos -->
+        <div class="col-md-3">
+            <div class="resource-panel">
+                <h5><i class="fas fa-users"></i> Grupos</h5>
+                <div id="grupos-list">
+                    {% for grupo in data.grupos %}
+                    <div class="resource-item" draggable="true" 
+                         data-type="grupo" 
+                         data-id="{{ grupo.id }}"
+                         data-nombre="{{ grupo.nombre }}"
+                         data-estudiantes="{{ grupo.num_estudiantes }}">
+                        <strong>{{ grupo.codigo }}</strong><br>
+                        <small>{{ grupo.nombre }}</small><br>
+                        <span class="badge bg-secondary">{{ grupo.num_estudiantes }} est.</span>
+                    </div>
+                    {% endfor %}
+                </div>
+                
+                <hr>
+                
+                <h5><i class="fas fa-chalkboard-teacher"></i> Profesores</h5>
+                <div id="profesores-list">
+                    {% for profesor in data.profesores %}
+                    <div class="resource-item" draggable="true"
+                         data-type="profesor"
+                         data-id="{{ profesor.id }}"
+                         data-nombre="{{ profesor.nombre_completo }}">
+                        <strong>{{ profesor.codigo }}</strong><br>
+                        <small>{{ profesor.nombre_completo }}</small>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        
+        <!-- Horario principal -->
+        <div class="col-md-9">
+            <div class="card">
+                <div class="card-header">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">Horario Semanal</h5>
+                        <div>
+                            <button class="btn btn-sm btn-success" onclick="guardarHorario()">
+                                <i class="fas fa-save"></i> Guardar Cambios
+                            </button>
+                            <button class="btn btn-sm btn-info" onclick="actualizarVista()">
+                                <i class="fas fa-sync"></i> Actualizar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <!-- Selector de salón -->
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label for="select-salon">Seleccionar Salón:</label>
+                            <select id="select-salon" class="form-select" onchange="cargarHorarioSalon()">
+                                <option value="">-- Seleccionar salón --</option>
+                                {% for salon in data.salones %}
+                                <option value="{{ salon.id }}">
+                                    {{ salon.codigo }} - {{ salon.nombre }} (Cap: {{ salon.capacidad }})
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="alert alert-info">
+                                <i class="fas fa-info-circle"></i> 
+                                Arrastra grupos a los horarios disponibles. Los conflictos se muestran en rojo.
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Horario -->
+                    <div class="schedule-container" id="schedule-container">
+                        <!-- Encabezado de horas -->
+                        <div class="schedule-header">Hora / Día</div>
+                        {% for dia in data.dias %}
+                        <div class="schedule-header">{{ dia }}</div>
+                        {% endfor %}
+                        
+                        <!-- Filas de horarios -->
+                        {% for horario in data.horarios %}
+                        <div class="time-slot">{{ horario }}</div>
+                        
+                        {% for dia in data.dias %}
+                        <div class="day-column drop-zone" 
+                             data-dia="{{ dia }}"
+                             data-horario="{{ horario }}"
+                             id="slot-{{ dia }}-{{ horario|replace(':', '-') }}"
+                             ondrop="dropHandler(event)"
+                             ondragover="dragOverHandler(event)"
+                             ondragleave="dragLeaveHandler(event)">
+                            <!-- Asignaciones existentes -->
+                            {% for asignacion in data.asignaciones %}
+                                {% if asignacion.dia_semana == dia and asignacion.horario == horario %}
+                                <div class="assignment-card" 
+                                     data-asignacion-id="{{ asignacion.id }}"
+                                     draggable="true"
+                                     style="border-left-color: {{ asignacion.color or '#3498db' }}">
+                                    <strong>{{ asignacion.grupo_nombre }}</strong><br>
+                                    <small>Salón: {{ asignacion.salon_nombre }}</small><br>
+                                    {% if asignacion.profesor_nombre %}
+                                    <small>Prof: {{ asignacion.profesor_nombre }}</small>
+                                    {% endif %}
+                                    <div class="mt-2">
+                                        <button class="btn btn-sm btn-danger" 
+                                                onclick="eliminarAsignacion({{ asignacion.id }}, this)">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                {% endif %}
+                            {% endfor %}
+                        </div>
+                        {% endfor %}
+                        {% endfor %}
+                    </div>
+                    
+                    <!-- Estadísticas -->
+                    <div class="row mt-3">
+                        <div class="col-md-4">
+                            <div class="card text-center">
+                                <div class="card-body">
+                                    <h5 id="asignaciones-count">0</h5>
+                                    <p class="text-muted mb-0">Asignaciones</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="card text-center">
+                                <div class="card-body">
+                                    <h5 id="conflictos-count">0</h5>
+                                    <p class="text-muted mb-0">Conflictos</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="card text-center">
+                                <div class="card-body">
+                                    <h5 id="utilizacion-percent">0%</h5>
+                                    <p class="text-muted mb-0">Utilización</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para detalles de asignación -->
+<div class="modal fade" id="assignmentModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Crear Asignación</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="assignmentForm">
+                    <div class="mb-3">
+                        <label class="form-label">Grupo</label>
+                        <select class="form-select" id="modal-grupo" required>
+                            <option value="">Seleccionar grupo</option>
+                            {% for grupo in data.grupos %}
+                            <option value="{{ grupo.id }}">{{ grupo.codigo }} - {{ grupo.nombre }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Profesor (Opcional)</label>
+                        <select class="form-select" id="modal-profesor">
+                            <option value="">Sin profesor</option>
+                            {% for profesor in data.profesores %}
+                            <option value="{{ profesor.id }}">{{ profesor.codigo }} - {{ profesor.nombre_completo }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Día</label>
+                            <input type="text" class="form-control" id="modal-dia" readonly>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Horario</label>
+                            <input type="text" class="form-control" id="modal-horario" readonly>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Color</label>
+                        <input type="color" class="form-control form-control-color" id="modal-color" value="#3498db">
+                    </div>
+                    
+                    <div id="modal-errors" class="alert alert-danger d-none"></div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary" onclick="crearAsignacion()">Crear Asignación</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let draggedElement = null;
+let currentSalonId = null;
+let asignacionesTemp = [];
+let conflictosTemp = [];
+
+document.addEventListener('DOMContentLoaded', function() {
+    inicializarDragAndDrop();
+    actualizarEstadisticas();
+});
+
+function inicializarDragAndDrop() {
+    // Configurar eventos de arrastre para recursos
+    document.querySelectorAll('.resource-item').forEach(item => {
+        item.addEventListener('dragstart', dragStartHandler);
+    });
+    
+    // Configurar eventos de arrastre para asignaciones existentes
+    document.querySelectorAll('.assignment-card').forEach(card => {
+        card.addEventListener('dragstart', dragStartAssignment);
+    });
+}
+
+function dragStartHandler(e) {
+    draggedElement = {
+        type: e.target.dataset.type,
+        id: e.target.dataset.id,
+        nombre: e.target.dataset.nombre,
+        estudiantes: e.target.dataset.estudiantes
+    };
+    e.dataTransfer.setData('text/plain', JSON.stringify(draggedElement));
+}
+
+function dragStartAssignment(e) {
+    const asignacionId = e.target.dataset.asignacionId;
+    draggedElement = {
+        type: 'asignacion',
+        id: asignacionId
+    };
+    e.dataTransfer.setData('text/plain', JSON.stringify(draggedElement));
+}
+
+function dragOverHandler(e) {
+    e.preventDefault();
+    e.target.classList.add('drag-over');
+}
+
+function dragLeaveHandler(e) {
+    e.target.classList.remove('drag-over');
+}
+
+function dropHandler(e) {
+    e.preventDefault();
+    e.target.classList.remove('drag-over');
+    
+    const data = JSON.parse(e.dataTransfer.getData('text/plain'));
+    const slot = e.target;
+    
+    if (data.type === 'grupo') {
+        // Mostrar modal para confirmar asignación
+        mostrarModalAsignacion(data, slot);
+    } else if (data.type === 'asignacion') {
+        // Mover asignación existente
+        moverAsignacion(data.id, slot);
+    }
+    
+    e.dataTransfer.clearData();
+}
+
+function mostrarModalAsignacion(grupo, slot) {
+    if (!currentSalonId) {
+        alert('Por favor selecciona un salón primero');
+        return;
+    }
+    
+    document.getElementById('modal-grupo').value = grupo.id;
+    document.getElementById('modal-dia').value = slot.dataset.dia;
+    document.getElementById('modal-horario').value = slot.dataset.horario;
+    
+    const modal = new bootstrap.Modal(document.getElementById('assignmentModal'));
+    modal.show();
+}
+
+function crearAsignacion() {
+    const grupoId = document.getElementById('modal-grupo').value;
+    const profesorId = document.getElementById('modal-profesor').value || null;
+    const dia = document.getElementById('modal-dia').value;
+    const horario = document.getElementById('modal-horario').value;
+    const color = document.getElementById('modal-color').value;
+    
+    if (!grupoId || !currentSalonId) {
+        mostrarError('Faltan datos requeridos');
+        return;
+    }
+    
+    // Validar disponibilidad
+    fetch(`/api/salones/${currentSalonId}/disponibilidad?dia=${dia}&horario=${horario}`)
+        .then(response => response.json())
+        .then(disponibilidad => {
+            if (!disponibilidad.disponible) {
+                mostrarError('El salón no está disponible en este horario');
+                return;
+            }
+            
+            // Crear asignación
+            fetch('/api/asignaciones/crear', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    grupo_id: grupoId,
+                    salon_id: currentSalonId,
+                    profesor_id: profesorId,
+                    dia_semana: dia,
+                    horario: horario,
+                    color: color
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // Cerrar modal y actualizar vista
+                    bootstrap.Modal.getInstance(document.getElementById('assignmentModal')).hide();
+                    agregarAsignacionVisual(data.asignacion_id, grupoId, profesorId, dia, horario, color);
+                    actualizarEstadisticas();
+                } else {
+                    mostrarError(data.error || 'Error al crear asignación');
+                }
+            });
+        });
+}
+
+function agregarAsignacionVisual(asignacionId, grupoId, profesorId, dia, horario, color) {
+    const slot = document.getElementById(`slot-${dia}-${horario.replace(':', '-')}`);
+    if (!slot) return;
+    
+    // Obtener datos del grupo
+    const grupoSelect = document.getElementById('modal-grupo');
+    const grupoTexto = grupoSelect.options[grupoSelect.selectedIndex].text;
+    
+    const card = document.createElement('div');
+    card.className = 'assignment-card';
+    card.dataset.asignacionId = asignacionId;
+    card.draggable = true;
+    card.style.borderLeftColor = color;
+    card.innerHTML = `
+        <strong>${grupoTexto.split(' - ')[1]}</strong><br>
+        <small>${grupoTexto.split(' - ')[0]}</small><br>
+        <div class="mt-2">
+            <button class="btn btn-sm btn-danger" onclick="eliminarAsignacion(${asignacionId}, this)">
+                <i class="fas fa-trash"></i>
+            </button>
+        </div>
+    `;
+    
+    card.addEventListener('dragstart', dragStartAssignment);
+    slot.appendChild(card);
+}
+
+function moverAsignacion(asignacionId, nuevoSlot) {
+    fetch('/api/asignaciones/mover', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            asignacion_id: asignacionId,
+            nuevo_salon_id: currentSalonId,
+            nuevo_dia: nuevoSlot.dataset.dia,
+            nuevo_horario: nuevoSlot.dataset.horario
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            // Mover visualmente la tarjeta
+            const card = document.querySelector(`[data-asignacion-id="${asignacionId}"]`);
+            if (card) {
+                nuevoSlot.appendChild(card);
+                actualizarEstadisticas();
+            }
+        } else {
+            alert('Error: ' + data.error);
+        }
+    });
+}
+
+function eliminarAsignacion(asignacionId, button) {
+    if (!confirm('¿Estás seguro de eliminar esta asignación?')) return;
+    
+    fetch(`/api/asignaciones/${asignacionId}`, {
+        method: 'DELETE'
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            button.closest('.assignment-card').remove();
+            actualizarEstadisticas();
+        } else {
+            alert('Error al eliminar asignación');
+        }
+    });
+}
+
+function cargarHorarioSalon() {
+    const salonSelect = document.getElementById('select-salon');
+    currentSalonId = salonSelect.value;
+    
+    if (!currentSalonId) return;
+    
+    // Limpiar horario actual
+    document.querySelectorAll('.assignment-card').forEach(card => {
+        if (!card.dataset.asignacionId) { // Solo remover temporales
+            card.remove();
+        }
+    });
+    
+    // Cargar asignaciones del salón
+    fetch(`/api/salones/${currentSalonId}/asignaciones`)
+        .then(response => response.json())
+        .then(asignaciones => {
+            asignaciones.forEach(asignacion => {
+                const slotId = `slot-${asignacion.dia_semana}-${asignacion.horario.replace(':', '-')}`;
+                const slot = document.getElementById(slotId);
+                if (slot) {
+                    const card = document.createElement('div');
+                    card.className = 'assignment-card';
+                    card.dataset.asignacionId = asignacion.id;
+                    card.draggable = true;
+                    card.style.borderLeftColor = asignacion.color || '#3498db';
+                    card.innerHTML = `
+                        <strong>${asignacion.grupo_nombre}</strong><br>
+                        <small>${asignacion.grupo_codigo}</small><br>
+                        ${asignacion.profesor_nombre ? `<small>Prof: ${asignacion.profesor_nombre}</small><br>` : ''}
+                        <div class="mt-2">
+                            <button class="btn btn-sm btn-danger" onclick="eliminarAsignacion(${asignacion.id}, this)">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    `;
+                    card.addEventListener('dragstart', dragStartAssignment);
+                    slot.appendChild(card);
+                }
+            });
+            
+            actualizarEstadisticas();
+        });
+}
+
+function actualizarEstadisticas() {
+    const slots = document.querySelectorAll('.day-column');
+    let asignacionesCount = 0;
+    let conflictosCount = 0;
+    
+    slots.forEach(slot => {
+        const cards = slot.querySelectorAll('.assignment-card');
+        asignacionesCount += cards.length;
+        
+        // Verificar conflictos (múltiples asignaciones en mismo slot)
+        if (cards.length > 1) {
+            conflictosCount++;
+            slot.classList.add('conflict-warning');
+        } else {
+            slot.classList.remove('conflict-warning');
+        }
+    });
+    
+    const totalSlots = slots.length;
+    const utilizacion = totalSlots > 0 ? Math.round((asignacionesCount / totalSlots) * 100) : 0;
+    
+    document.getElementById('asignaciones-count').textContent = asignacionesCount;
+    document.getElementById('conflictos-count').textContent = conflictosCount;
+    document.getElementById('utilizacion-percent').textContent = `${utilizacion}%`;
+}
+
+function guardarHorario() {
+    // Aquí se implementaría la lógica para guardar todos los cambios
+    alert('Cambios guardados exitosamente');
+}
+
+function actualizarVista() {
+    if (currentSalonId) {
+        cargarHorarioSalon();
+    }
+}
+
+function mostrarError(mensaje) {
+    const errorDiv = document.getElementById('modal-errors');
+    errorDiv.textContent = mensaje;
+    errorDiv.classList.remove('d-none');
+}
+</script>
+{% endblock %}

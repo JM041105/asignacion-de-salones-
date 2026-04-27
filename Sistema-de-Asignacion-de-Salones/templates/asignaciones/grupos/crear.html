@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block title %}Crear Nuevo Grupo{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card shadow">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0"><i class="fas fa-user-plus"></i> Crear Nuevo Grupo</h4>
+                </div>
+                <div class="card-body">
+                    <form method="POST" action="{{ url_for('crear_grupo') }}">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="codigo" class="form-label">Código del Grupo *</label>
+                                <input type="text" class="form-control" id="codigo" name="codigo" 
+                                       required placeholder="Ej: G-2023-001">
+                                <div class="form-text">Código único identificador del grupo</div>
+                            </div>
+                            
+                            <div class="col-md-6 mb-3">
+                                <label for="nombre" class="form-label">Nombre del Grupo *</label>
+                                <input type="text" class="form-control" id="nombre" name="nombre" 
+                                       required placeholder="Ej: Ingeniería Grupo A">
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="nivel" class="form-label">Nivel Académico *</label>
+                                <select class="form-select" id="nivel" name="nivel" required>
+                                    <option value="">Seleccionar nivel...</option>
+                                    <option value="Pregrado">Pregrado</option>
+                                    <option value="Maestría">Maestría</option>
+                                    <option value="Doctorado">Doctorado</option>
+                                    <option value="Diplomado">Diplomado</option>
+                                    <option value="Curso">Curso</option>
+                                </select>
+                            </div>
+                            
+                            <div class="col-md-6 mb-3">
+                                <label for="num_estudiantes" class="form-label">Número de Estudiantes *</label>
+                                <input type="number" class="form-control" id="num_estudiantes" 
+                                       name="num_estudiantes" required min="1" max="100" 
+                                       placeholder="Ej: 30">
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="caracteristicas" class="form-label">Características Especiales</label>
+                            <textarea class="form-control" id="caracteristicas" name="caracteristicas" 
+                                      rows="3" placeholder="Ej: Necesita proyector, requiere laboratorio, etc."></textarea>
+                            <div class="form-text">Describe cualquier requisito especial para este grupo</div>
+                        </div>
+                        
+                        <div class="d-flex justify-content-between">
+                            <a href="{{ url_for('listar_grupos') }}" class="btn btn-secondary">
+                                <i class="fas fa-arrow-left"></i> Cancelar
+                            </a>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-save"></i> Guardar Grupo
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Auto-generar código si el campo está vacío
+    const nombreInput = document.getElementById('nombre');
+    const codigoInput = document.getElementById('codigo');
+    
+    nombreInput.addEventListener('blur', function() {
+        if (!codigoInput.value && this.value) {
+            // Generar código automático
+            const palabras = this.value.split(' ');
+            let codigo = 'G-';
+            palabras.forEach(palabra => {
+                if (palabra.length > 0 && codigo.length < 10) {
+                    codigo += palabra[0].toUpperCase();
+                }
+            });
+            
+            // Agregar timestamp
+            const timestamp = new Date().getFullYear() + '-' + 
+                (new Date().getMonth() + 1).toString().padStart(2, '0');
+            codigo += '-' + timestamp + '-001';
+            
+            codigoInput.value = codigo;
+        }
+    });
+});
+</script>
+{% endblock %}

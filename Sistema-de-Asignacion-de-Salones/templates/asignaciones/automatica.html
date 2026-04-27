@@ -1,0 +1,517 @@
+{% extends "base.html" %}
+
+{% block title %}Asignación Automática{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col">
+            <h1><i class="fas fa-robot"></i> Asignación Automática</h1>
+            <p class="text-muted">Configura y ejecuta el algoritmo de asignación automática</p>
+        </div>
+    </div>
+    
+    <div class="row">
+        <!-- Panel de configuración -->
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Configuración del Algoritmo</h5>
+                </div>
+                <div class="card-body">
+                    <form id="configForm">
+                        <div class="mb-3">
+                            <label for="algoritmo" class="form-label">Algoritmo</label>
+                            <select class="form-select" id="algoritmo" required>
+                                <option value="1">Prioridad Capacidad</option>
+                                <option value="2">Prioridad Recursos</option>
+                                <option value="3">Balanceado</option>
+                                <option value="genetico">Algoritmo Genético</option>
+                            </select>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="periodo" class="form-label">Período Académico</label>
+                            <input type="text" class="form-control" id="periodo" 
+                                   value="{{ now().strftime('%Y-%m') }}" required>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label">Parámetros de Prioridad (1-10)</label>
+                            
+                            <div class="row">
+                                <div class="col-12">
+                                    <label class="form-label">Capacidad</label>
+                                    <input type="range" class="form-range" id="prioridadCapacidad" 
+                                           min="1" max="10" value="8">
+                                    <div class="d-flex justify-content-between">
+                                        <small>Baja</small>
+                                        <small id="capacidadValue">8</small>
+                                        <small>Alta</small>
+                                    </div>
+                                </div>
+                                
+                                <div class="col-12 mt-3">
+                                    <label class="form-label">Recursos</label>
+                                    <input type="range" class="form-range" id="prioridadRecursos" 
+                                           min="1" max="10" value="7">
+                                    <div class="d-flex justify-content-between">
+                                        <small>Baja</small>
+                                        <small id="recursosValue">7</small>
+                                        <small>Alta</small>
+                                    </div>
+                                </div>
+                                
+                                <div class="col-12 mt-3">
+                                    <label class="form-label">Proximidad</label>
+                                    <input type="range" class="form-range" id="prioridadProximidad" 
+                                           min="1" max="10" value="6">
+                                    <div class="d-flex justify-content-between">
+                                        <small>Baja</small>
+                                        <small id="proximidadValue">6</small>
+                                        <small>Alta</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3 form-check">
+                            <input type="checkbox" class="form-check-input" id="optimizarConflictos">
+                            <label class="form-check-label" for="optimizarConflictos">
+                                Optimizar para minimizar conflictos
+                            </label>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="maxIteraciones" class="form-label">Máximo Iteraciones</label>
+                            <input type="number" class="form-control" id="maxIteraciones" 
+                                   min="10" max="1000" value="100">
+                        </div>
+                        
+                        <div class="d-grid">
+                            <button type="button" class="btn btn-primary btn-lg" 
+                                    onclick="ejecutarAlgoritmo()">
+                                <i class="fas fa-play"></i> Ejecutar Algoritmo
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Resultados en tiempo real -->
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Resultados en Tiempo Real</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row mb-4">
+                        <div class="col-md-3">
+                            <div class="card text-center bg-light">
+                                <div class="card-body">
+                                    <h2 id="totalAsignaciones">0</h2>
+                                    <p class="mb-0">Asignaciones</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card text-center bg-light">
+                                <div class="card-body">
+                                    <h2 id="totalConflictos">0</h2>
+                                    <p class="mb-0">Conflictos</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card text-center bg-light">
+                                <div class="card-body">
+                                    <h2 id="eficiencia">0%</h2>
+                                    <p class="mb-0">Eficiencia</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card text-center bg-light">
+                                <div class="card-body">
+                                    <h2 id="tiempo">0s</h2>
+                                    <p class="mb-0">Tiempo</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Progreso -->
+                    <div class="mb-4">
+                        <label>Progreso del Algoritmo</label>
+                        <div class="progress" style="height: 25px;">
+                            <div id="progressBar" class="progress-bar progress-bar-striped progress-bar-animated" 
+                                 role="progressbar" style="width: 0%">
+                                0%
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Log de ejecución -->
+                    <div class="card">
+                        <div class="card-header">
+                            <h6 class="mb-0">Log de Ejecución</h6>
+                        </div>
+                        <div class="card-body">
+                            <div id="logContainer" style="height: 300px; overflow-y: auto; font-family: monospace;">
+                                <div class="text-muted">Esperando ejecución...</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Botones de acción -->
+                    <div class="mt-3 d-flex justify-content-between">
+                        <button class="btn btn-success" onclick="exportarResultados()" disabled id="btnExportar">
+                            <i class="fas fa-download"></i> Exportar Resultados
+                        </button>
+                        <button class="btn btn-warning" onclick="limpiarResultados()">
+                            <i class="fas fa-broom"></i> Limpiar
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Configuraciones guardadas -->
+            <div class="card mt-4">
+                <div class="card-header">
+                    <h5 class="mb-0">Configuraciones Guardadas</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        {% for config in configs %}
+                        <div class="col-md-4 mb-3">
+                            <div class="card h-100">
+                                <div class="card-body">
+                                    <h6>{{ config.nombre }}</h6>
+                                    <p class="small text-muted">
+                                        {% set params = config.parametros|fromjson %}
+                                        Capacidad: {{ params.prioridad_capacidad }}<br>
+                                        Recursos: {{ params.prioridad_recursos }}<br>
+                                        Proximidad: {{ params.prioridad_proximidad }}
+                                    </p>
+                                    <button class="btn btn-sm btn-outline-primary" 
+                                            onclick="cargarConfiguracion({{ config.id }})">
+                                        <i class="fas fa-check"></i> Usar
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal de resultados -->
+<div class="modal fade" id="resultModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Resultados del Algoritmo</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="resultContent">
+                    <!-- Los resultados se cargarán aquí -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                <button type="button" class="btn btn-primary" onclick="aplicarResultados()">
+                    <i class="fas fa-check"></i> Aplicar Asignaciones
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let startTime = null;
+let intervalId = null;
+
+document.addEventListener('DOMContentLoaded', function() {
+    // Actualizar valores de los sliders
+    document.getElementById('prioridadCapacidad').addEventListener('input', function() {
+        document.getElementById('capacidadValue').textContent = this.value;
+    });
+    
+    document.getElementById('prioridadRecursos').addEventListener('input', function() {
+        document.getElementById('recursosValue').textContent = this.value;
+    });
+    
+    document.getElementById('prioridadProximidad').addEventListener('input', function() {
+        document.getElementById('proximidadValue').textContent = this.value;
+    });
+});
+
+function ejecutarAlgoritmo() {
+    const algoritmo = document.getElementById('algoritmo').value;
+    const periodo = document.getElementById('periodo').value;
+    
+    const config = {
+        prioridad_capacidad: parseInt(document.getElementById('prioridadCapacidad').value),
+        prioridad_recursos: parseInt(document.getElementById('prioridadRecursos').value),
+        prioridad_proximidad: parseInt(document.getElementById('prioridadProximidad').value),
+        optimizar_conflictos: document.getElementById('optimizarConflictos').checked,
+        max_iteraciones: parseInt(document.getElementById('maxIteraciones').value)
+    };
+    
+    // Iniciar timer
+    startTime = Date.now();
+    actualizarTiempo();
+    intervalId = setInterval(actualizarTiempo, 1000);
+    
+    // Resetear UI
+    document.getElementById('totalAsignaciones').textContent = '0';
+    document.getElementById('totalConflictos').textContent = '0';
+    document.getElementById('eficiencia').textContent = '0%';
+    document.getElementById('progressBar').style.width = '0%';
+    document.getElementById('progressBar').textContent = '0%';
+    document.getElementById('logContainer').innerHTML = '';
+    document.getElementById('btnExportar').disabled = true;
+    
+    // Agregar log inicial
+    agregarLog('Iniciando algoritmo de asignación automática...', 'info');
+    agregarLog(`Configuración: ${JSON.stringify(config)}`, 'info');
+    agregarLog(`Período: ${periodo}`, 'info');
+    
+    // Simular progreso
+    simularProgreso();
+    
+    // Ejecutar algoritmo en el servidor
+    fetch('/api/asignaciones/ejecutar-auto', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            config_id: algoritmo === 'genetico' ? 1 : algoritmo,
+            periodo: periodo,
+            parametros: config
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        clearInterval(intervalId);
+        
+        if (data.success) {
+            agregarLog('✓ Algoritmo completado exitosamente', 'success');
+            mostrarResultados(data);
+            document.getElementById('btnExportar').disabled = false;
+        } else {
+            agregarLog(`✗ Error: ${data.error}`, 'error');
+        }
+        
+        document.getElementById('progressBar').style.width = '100%';
+        document.getElementById('progressBar').textContent = '100%';
+    })
+    .catch(error => {
+        clearInterval(intervalId);
+        agregarLog(`✗ Error de conexión: ${error}`, 'error');
+    });
+}
+
+function simularProgreso() {
+    let progreso = 0;
+    const intervalo = setInterval(() => {
+        if (progreso >= 90) {
+            clearInterval(intervalo);
+            return;
+        }
+        
+        progreso += Math.random() * 5;
+        if (progreso > 90) progreso = 90;
+        
+        document.getElementById('progressBar').style.width = `${progreso}%`;
+        document.getElementById('progressBar').textContent = `${Math.round(progreso)}%`;
+    }, 500);
+}
+
+function actualizarTiempo() {
+    if (!startTime) return;
+    
+    const elapsed = Math.floor((Date.now() - startTime) / 1000);
+    document.getElementById('tiempo').textContent = `${elapsed}s`;
+}
+
+function agregarLog(mensaje, tipo = 'info') {
+    const logContainer = document.getElementById('logContainer');
+    const timestamp = new Date().toLocaleTimeString();
+    
+    const logEntry = document.createElement('div');
+    logEntry.className = `mb-1 ${tipo === 'error' ? 'text-danger' : tipo === 'success' ? 'text-success' : ''}`;
+    logEntry.innerHTML = `<small>[${timestamp}]</small> ${mensaje}`;
+    
+    logContainer.appendChild(logEntry);
+    logContainer.scrollTop = logContainer.scrollHeight;
+}
+
+function mostrarResultados(data) {
+    document.getElementById('totalAsignaciones').textContent = data.asignaciones || 0;
+    document.getElementById('totalConflictos').textContent = data.conflictos || 0;
+    
+    const eficiencia = data.reporte?.eficiencia || 0;
+    document.getElementById('eficiencia').textContent = `${eficiencia.toFixed(1)}%`;
+    
+    // Mostrar modal con detalles
+    const modal = new bootstrap.Modal(document.getElementById('resultModal'));
+    const resultContent = document.getElementById('resultContent');
+    
+    let html = `
+        <div class="alert alert-success">
+            <h5><i class="fas fa-check-circle"></i> Algoritmo Completado</h5>
+            <p>Se crearon ${data.asignaciones} asignaciones con ${data.conflictos} conflictos.</p>
+            <p>Eficiencia: ${eficiencia.toFixed(1)}%</p>
+        </div>
+    `;
+    
+    if (data.conflictos > 0) {
+        html += `
+            <div class="alert alert-warning">
+                <h5><i class="fas fa-exclamation-triangle"></i> Conflictos Detectados</h5>
+                <ul>
+        `;
+        
+        data.reporte?.conflictos?.forEach(conflicto => {
+            html += `<li>${conflicto.grupo}: ${conflicto.error}</li>`;
+        });
+        
+        html += `
+                </ul>
+            </div>
+        `;
+    }
+    
+    html += `
+        <div class="card">
+            <div class="card-header">
+                <h6>Detalles de Asignaciones</h6>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>Grupo</th>
+                                <th>Salón</th>
+                                <th>Horario</th>
+                                <th>Puntaje</th>
+                            </tr>
+                        </thead>
+                        <tbody id="detallesAsignaciones">
+                            <!-- Se llenará con JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    `;
+    
+    resultContent.innerHTML = html;
+    modal.show();
+    
+    // Si hay datos de asignaciones, llenar la tabla
+    if (data.detalles) {
+        const tbody = document.getElementById('detallesAsignaciones');
+        data.detalles.forEach(asignacion => {
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td>${asignacion.grupo}</td>
+                <td>${asignacion.salon}</td>
+                <td>${asignacion.horario.dia_semana} ${asignacion.horario.horario}</td>
+                <td><span class="badge bg-info">${asignacion.puntaje}</span></td>
+            `;
+            tbody.appendChild(row);
+        });
+    }
+}
+
+function aplicarResultados() {
+    agregarLog('Aplicando asignaciones al sistema...', 'info');
+    
+    // Aquí se implementaría la lógica para aplicar las asignaciones
+    fetch('/api/asignaciones/aplicar-resultados', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            agregarLog('✓ Asignaciones aplicadas exitosamente', 'success');
+            bootstrap.Modal.getInstance(document.getElementById('resultModal')).hide();
+            
+            // Crear notificación
+            crearNotificacion('Asignaciones automáticas aplicadas', 'success');
+        } else {
+            agregarLog(`✗ Error: ${data.error}`, 'error');
+        }
+    });
+}
+
+function exportarResultados() {
+    // Exportar resultados a CSV
+    fetch('/api/reportes/exportar?tipo=asignaciones_automaticas')
+        .then(response => response.blob())
+        .then(blob => {
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `asignaciones_${new Date().toISOString().split('T')[0]}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+        });
+}
+
+function limpiarResultados() {
+    document.getElementById('totalAsignaciones').textContent = '0';
+    document.getElementById('totalConflictos').textContent = '0';
+    document.getElementById('eficiencia').textContent = '0%';
+    document.getElementById('tiempo').textContent = '0s';
+    document.getElementById('progressBar').style.width = '0%';
+    document.getElementById('progressBar').textContent = '0%';
+    document.getElementById('logContainer').innerHTML = '<div class="text-muted">Esperando ejecución...</div>';
+    document.getElementById('btnExportar').disabled = true;
+    
+    if (intervalId) {
+        clearInterval(intervalId);
+        intervalId = null;
+    }
+    startTime = null;
+}
+
+function cargarConfiguracion(configId) {
+    fetch(`/api/config-algoritmo/${configId}`)
+        .then(response => response.json())
+        .then(config => {
+            if (config.parametros) {
+                document.getElementById('prioridadCapacidad').value = config.parametros.prioridad_capacidad;
+                document.getElementById('prioridadRecursos').value = config.parametros.prioridad_recursos;
+                document.getElementById('prioridadProximidad').value = config.parametros.prioridad_proximidad;
+                
+                document.getElementById('capacidadValue').textContent = config.parametros.prioridad_capacidad;
+                document.getElementById('recursosValue').textContent = config.parametros.prioridad_recursos;
+                document.getElementById('proximidadValue').textContent = config.parametros.prioridad_proximidad;
+            }
+            
+            agregarLog(`Configuración "${config.nombre}" cargada`, 'info');
+        });
+}
+
+function crearNotificacion(mensaje, tipo) {
+    // Aquí se implementaría la lógica para crear notificaciones
+    console.log(`Notificación: ${mensaje} (${tipo})`);
+}
+</script>
+{% endblock %}

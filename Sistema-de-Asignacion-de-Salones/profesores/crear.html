@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+
+{% block title %}Crear Nuevo Profesor{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row justify-content-center">
+        <div class="col-md-10">
+            <div class="card shadow">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0"><i class="fas fa-user-plus"></i> Crear Nuevo Profesor</h4>
+                </div>
+                <div class="card-body">
+                    <form method="POST" action="{{ url_for('crear_profesor') }}">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="codigo" class="form-label">Código del Profesor *</label>
+                                <input type="text" class="form-control" id="codigo" name="codigo" 
+                                       required placeholder="Ej: P-2023-001" pattern="[A-Za-z0-9-]+">
+                                <div class="form-text">Código único identificador (letras, números y guiones)</div>
+                            </div>
+                            
+                            <div class="col-md-6 mb-3">
+                                <label for="nombre_completo" class="form-label">Nombre Completo *</label>
+                                <input type="text" class="form-control" id="nombre_completo" name="nombre_completo" 
+                                       required placeholder="Ej: Juan Pérez González">
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="email" class="form-label">Email *</label>
+                                <input type="email" class="form-control" id="email" name="email" 
+                                       required placeholder="ejemplo@institucion.edu">
+                                <div class="form-text">Email institucional preferiblemente</div>
+                            </div>
+                            
+                            <div class="col-md-6 mb-3">
+                                <label for="telefono" class="form-label">Teléfono</label>
+                                <input type="tel" class="form-control" id="telefono" name="telefono" 
+                                       placeholder="Ej: +57 300 123 4567">
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="especialidades" class="form-label">Especialidades *</label>
+                            <input type="text" class="form-control" id="especialidades" name="especialidades" 
+                                   required placeholder="Ej: Matemáticas, Física, Programación">
+                            <div class="form-text">Separa las especialidades con comas</div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="hoja_vida" class="form-label">Hoja de Vida / Información Profesional</label>
+                            <textarea class="form-control" id="hoja_vida" name="hoja_vida" 
+                                      rows="5" placeholder="Ej: 
+• Título: Doctor en Ciencias de la Computación
+• Universidad: Universidad Nacional
+• Experiencia: 10 años en docencia universitaria
+• Publicaciones: 15 artículos en revistas indexadas
+• Idiomas: Español (nativo), Inglés (avanzado)"></textarea>
+                            <div class="form-text">
+                                Describe la formación académica, experiencia laboral, publicaciones, etc.
+                            </div>
+                        </div>
+                        
+                        <div class="d-flex justify-content-between">
+                            <a href="{{ url_for('listar_profesores') }}" class="btn btn-secondary">
+                                <i class="fas fa-arrow-left"></i> Cancelar
+                            </a>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-save"></i> Guardar Profesor
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+            
+            <!-- Información de ayuda -->
+            <div class="card mt-4">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0"><i class="fas fa-lightbulb"></i> Recomendaciones</h5>
+                </div>
+                <div class="card-body">
+                    <ul class="list-group list-group-flush">
+                        <li class="list-group-item">
+                            <i class="fas fa-check text-success"></i> 
+                            <strong>Código único:</strong> Utiliza un formato consistente como P-AÑO-SECUENCIA
+                        </li>
+                        <li class="list-group-item">
+                            <i class="fas fa-check text-success"></i> 
+                            <strong>Email:</strong> Prefiere el email institucional para comunicación oficial
+                        </li>
+                        <li class="list-group-item">
+                            <i class="fas fa-check text-success"></i> 
+                            <strong>Hoja de vida:</strong> Incluye información relevante para asignación de cursos
+                        </li>
+                        <li class="list-group-item">
+                            <i class="fas fa-check text-success"></i> 
+                            <strong>Especialidades:</strong> Sé específico para mejorar las asignaciones automáticas
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Auto-generar código si el campo está vacío
+    const nombreInput = document.getElementById('nombre_completo');
+    const codigoInput = document.getElementById('codigo');
+    
+    nombreInput.addEventListener('blur', function() {
+        if (!codigoInput.value && this.value.trim()) {
+            // Generar código automático basado en el nombre
+            const nombre = this.value.trim();
+            const palabras = nombre.split(' ');
+            
+            let codigo = 'P-';
+            
+            // Tomar las primeras letras de las primeras 3 palabras
+            for (let i = 0; i < Math.min(palabras.length, 3); i++) {
+                if (palabras[i].length > 0) {
+                    codigo += palabras[i][0].toUpperCase();
+                }
+            }
+            
+            // Agregar año y secuencia
+            const año = new Date().getFullYear();
+            codigo += '-' + año + '-001';
+            
+            codigoInput.value = codigo;
+        }
+    });
+    
+    // Validación de email institucional
+    const emailInput = document.getElementById('email');
+    emailInput.addEventListener('blur', function() {
+        const email = this.value;
+        if (email && !email.includes('@')) {
+            alert('Por favor ingresa un email válido con el formato: usuario@dominio.com');
+            this.focus();
+        }
+    });
+});
+</script>
+{% endblock %}

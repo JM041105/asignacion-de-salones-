@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+
+{% block title %}Gestión de Profesores{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1><i class="fas fa-chalkboard-teacher"></i> Gestión de Profesores</h1>
+        <a href="{{ url_for('crear_profesor') }}" class="btn btn-primary">
+            <i class="fas fa-plus"></i> Nuevo Profesor
+        </a>
+    </div>
+    
+    <div class="card shadow">
+        <div class="card-header bg-light">
+            <h5 class="mb-0">Lista de Profesores Activos</h5>
+        </div>
+        <div class="card-body">
+            {% if profesores %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>Código</th>
+                                <th>Nombre Completo</th>
+                                <th>Email</th>
+                                <th>Teléfono</th>
+                                <th>Especialidades</th>
+                                <th>Fecha Creación</th>
+                                <th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for profesor in profesores %}
+                            <tr>
+                                <td><strong>{{ profesor.codigo }}</strong></td>
+                                <td>{{ profesor.nombre_completo }}</td>
+                                <td>
+                                    <a href="mailto:{{ profesor.email }}" class="text-decoration-none">
+                                        {{ profesor.email }}
+                                    </a>
+                                </td>
+                                <td>
+                                    {% if profesor.telefono %}
+                                        <a href="tel:{{ profesor.telefono }}" class="text-decoration-none">
+                                            {{ profesor.telefono }}
+                                        </a>
+                                    {% else %}
+                                        <span class="text-muted">No registrado</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if profesor.especialidades %}
+                                        <span class="badge bg-info">{{ profesor.especialidades }}</span>
+                                    {% else %}
+                                        <span class="text-muted">Sin especificar</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ profesor.created_at.strftime('%d/%m/%Y') }}</td>
+                                <td>
+                                    <div class="btn-group" role="group">
+                                        <a href="{{ url_for('editar_profesor', id=profesor.id) }}" 
+                                           class="btn btn-sm btn-warning" title="Editar">
+                                            <i class="fas fa-edit"></i>
+                                        </a>
+                                        <button type="button" class="btn btn-sm btn-info" 
+                                                data-bs-toggle="modal" data-bs-target="#modalHojaVida{{ profesor.id }}"
+                                                title="Ver Hoja de Vida">
+                                            <i class="fas fa-file-alt"></i>
+                                        </button>
+                                        <a href="{{ url_for('eliminar_profesor', id=profesor.id) }}" 
+                                           class="btn btn-sm btn-danger btn-delete" title="Eliminar"
+                                           onclick="return confirm('¿Estás seguro de eliminar este profesor?')">
+                                            <i class="fas fa-trash"></i>
+                                        </a>
+                                    </div>
+                                    
+                                    <!-- Modal para Hoja de Vida -->
+                                    <div class="modal fade" id="modalHojaVida{{ profesor.id }}" tabindex="-1">
+                                        <div class="modal-dialog modal-lg">
+                                            <div class="modal-content">
+                                                <div class="modal-header">
+                                                    <h5 class="modal-title">Hoja de Vida - {{ profesor.nombre_completo }}</h5>
+                                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                                </div>
+                                                <div class="modal-body">
+                                                    {% if profesor.hoja_vida %}
+                                                        <div class="card">
+                                                            <div class="card-body">
+                                                                <h6>Información Profesional:</h6>
+                                                                <p>{{ profesor.hoja_vida }}</p>
+                                                            </div>
+                                                        </div>
+                                                    {% else %}
+                                                        <div class="alert alert-info">
+                                                            <i class="fas fa-info-circle"></i> No hay hoja de vida registrada para este profesor.
+                                                        </div>
+                                                    {% endif %}
+                                                    
+                                                    <div class="mt-3">
+                                                        <h6>Información de Contacto:</h6>
+                                                        <ul class="list-group">
+                                                            <li class="list-group-item d-flex justify-content-between">
+                                                                <span>Email:</span>
+                                                                <strong>{{ profesor.email }}</strong>
+                                                            </li>
+                                                            {% if profesor.telefono %}
+                                                            <li class="list-group-item d-flex justify-content-between">
+                                                                <span>Teléfono:</span>
+                                                                <strong>{{ profesor.telefono }}</strong>
+                                                            </li>
+                                                            {% endif %}
+                                                            <li class="list-group-item d-flex justify-content-between">
+                                                                <span>Código:</span>
+                                                                <strong>{{ profesor.codigo }}</strong>
+                                                            </li>
+                                                        </ul>
+                                                    </div>
+                                                </div>
+                                                <div class="modal-footer">
+                                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="text-center py-5">
+                    <i class="fas fa-chalkboard-teacher fa-4x text-muted mb-3"></i>
+                    <h4>No hay profesores registrados</h4>
+                    <p class="text-muted">Comienza registrando el primer profesor</p>
+                    <a href="{{ url_for('crear_profesor') }}" class="btn btn-primary">
+                        <i class="fas fa-plus"></i> Registrar Primer Profesor
+                    </a>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+    
+    <!-- Información adicional -->
+    <div class="row mt-4">
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0"><i class="fas fa-info-circle"></i> Información</h5>
+                </div>
+                <div class="card-body">
+                    <p class="card-text">
+                        <i class="fas fa-check-circle text-success"></i> Cada profesor tiene un código único identificador.
+                    </p>
+                    <p class="card-text">
+                        <i class="fas fa-check-circle text-success"></i> La hoja de vida puede contener información académica y profesional.
+                    </p>
+                    <p class="card-text">
+                        <i class="fas fa-check-circle text-success"></i> Los profesores pueden ser asignados a grupos en el sistema.
+                    </p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0"><i class="fas fa-chart-bar"></i> Estadísticas</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-4 text-center">
+                            <h3>{{ profesores|length }}</h3>
+                            <p class="text-muted">Total Profesores</p>
+                        </div>
+                        <div class="col-md-4 text-center">
+                            <h3>
+                                {% set profesores_con_email = profesores|selectattr('email')|list|length %}
+                                {{ profesores_con_email }}
+                            </h3>
+                            <p class="text-muted">Con Email Registrado</p>
+                        </div>
+                        <div class="col-md-4 text-center">
+                            <h3>
+                                {% set profesores_con_telefono = profesores|selectattr('telefono')|list|length %}
+                                {{ profesores_con_telefono }}
+                            </h3>
+                            <p class="text-muted">Con Teléfono</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Script para confirmación de eliminación -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Confirmar eliminación
+    const deleteButtons = document.querySelectorAll('.btn-delete');
+    deleteButtons.forEach(button => {
+        button.addEventListener('click', function(e) {
+            if (!confirm('¿Estás seguro de que deseas eliminar este profesor? Esta acción no se puede deshacer.')) {
+                e.preventDefault();
+            }
+        });
+    });
+});
+</script>
+{% endblock %}

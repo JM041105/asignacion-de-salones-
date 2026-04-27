@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+
+{% block title %}Crear Nuevo Salón{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card shadow">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0"><i class="fas fa-plus-circle"></i> Crear Nuevo Salón</h4>
+                </div>
+                <div class="card-body">
+                    <form method="POST" action="{{ url_for('crear_salon') }}">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="codigo" class="form-label">Código del Salón *</label>
+                                <input type="text" class="form-control" id="codigo" name="codigo" 
+                                       required placeholder="Ej: S-101">
+                                <div class="form-text">Código único identificador del salón</div>
+                            </div>
+                            
+                            <div class="col-md-6 mb-3">
+                                <label for="nombre" class="form-label">Nombre del Salón *</label>
+                                <input type="text" class="form-control" id="nombre" name="nombre" 
+                                       required placeholder="Ej: Salón Principal">
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="capacidad" class="form-label">Capacidad *</label>
+                                <input type="number" class="form-control" id="capacidad" 
+                                       name="capacidad" required min="1" max="200" 
+                                       placeholder="Ej: 50">
+                                <div class="form-text">Número máximo de estudiantes</div>
+                            </div>
+                            
+                            <div class="col-md-6 mb-3">
+                                <label for="ubicacion" class="form-label">Ubicación *</label>
+                                <input type="text" class="form-control" id="ubicacion" name="ubicacion" 
+                                       required placeholder="Ej: Edificio A - Piso 1">
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="recursos" class="form-label">Recursos Disponibles</label>
+                            <textarea class="form-control" id="recursos" name="recursos" 
+                                      rows="3" placeholder="Ej: Proyector, Computadora, Pizarra Digital, Equipo de sonido"></textarea>
+                            <div class="form-text">Lista los recursos disponibles en el salón</div>
+                        </div>
+                        
+                        <div class="d-flex justify-content-between">
+                            <a href="{{ url_for('listar_salones') }}" class="btn btn-secondary">
+                                <i class="fas fa-arrow-left"></i> Cancelar
+                            </a>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-save"></i> Guardar Salón
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Auto-generar código si el campo está vacío
+    const nombreInput = document.getElementById('nombre');
+    const codigoInput = document.getElementById('codigo');
+    
+    nombreInput.addEventListener('blur', function() {
+        if (!codigoInput.value && this.value) {
+            // Generar código automático
+            const palabras = this.value.split(' ');
+            let codigo = 'S-';
+            palabras.forEach(palabra => {
+                if (palabra.length > 0 && codigo.length < 6) {
+                    codigo += palabra[0].toUpperCase();
+                }
+            });
+            
+            // Agregar número
+            if (codigo.length < 4) {
+                codigo += '101';
+            }
+            
+            codigoInput.value = codigo;
+        }
+    });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+
+{% block title %}Editar Profesor{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row justify-content-center">
+        <div class="col-md-10">
+            <div class="card shadow">
+                <div class="card-header bg-warning text-white">
+                    <h4 class="mb-0"><i class="fas fa-edit"></i> Editar Profesor</h4>
+                </div>
+                <div class="card-body">
+                    <form method="POST" action="{{ url_for('editar_profesor', id=profesor.id) }}">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="codigo" class="form-label">Código del Profesor *</label>
+                                <input type="text" class="form-control" id="codigo" name="codigo" 
+                                       value="{{ profesor.codigo }}" required pattern="[A-Za-z0-9-]+">
+                            </div>
+                            
+                            <div class="col-md-6 mb-3">
+                                <label for="nombre_completo" class="form-label">Nombre Completo *</label>
+                                <input type="text" class="form-control" id="nombre_completo" name="nombre_completo" 
+                                       value="{{ profesor.nombre_completo }}" required>
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="email" class="form-label">Email *</label>
+                                <input type="email" class="form-control" id="email" name="email" 
+                                       value="{{ profesor.email }}" required>
+                            </div>
+                            
+                            <div class="col-md-6 mb-3">
+                                <label for="telefono" class="form-label">Teléfono</label>
+                                <input type="tel" class="form-control" id="telefono" name="telefono" 
+                                       value="{{ profesor.telefono or '' }}">
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="especialidades" class="form-label">Especialidades *</label>
+                            <input type="text" class="form-control" id="especialidades" name="especialidades" 
+                                   value="{{ profesor.especialidades or '' }}" required>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="hoja_vida" class="form-label">Hoja de Vida / Información Profesional</label>
+                            <textarea class="form-control" id="hoja_vida" name="hoja_vida" 
+                                      rows="5">{{ profesor.hoja_vida or '' }}</textarea>
+                        </div>
+                        
+                        <div class="d-flex justify-content-between">
+                            <a href="{{ url_for('listar_profesores') }}" class="btn btn-secondary">
+                                <i class="fas fa-arrow-left"></i> Cancelar
+                            </a>
+                            <div>
+                                <button type="button" class="btn btn-info" data-bs-toggle="modal" data-bs-target="#modalPrevisualizar">
+                                    <i class="fas fa-eye"></i> Previsualizar
+                                </button>
+                                <button type="submit" class="btn btn-warning">
+                                    <i class="fas fa-save"></i> Actualizar Profesor
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+            
+            <!-- Modal de previsualización -->
+            <div class="modal fade" id="modalPrevisualizar" tabindex="-1">
+                <div class="modal-dialog modal-lg">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title">Previsualización del Profesor</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body">
+                            <div class="card">
+                                <div class="card-body">
+                                    <h4 id="prevNombre">...</h4>
+                                    <p><strong>Código:</strong> <span id="prevCodigo">...</span></p>
+                                    <p><strong>Email:</strong> <span id="prevEmail">...</span></p>
+                                    <p><strong>Teléfono:</strong> <span id="prevTelefono">...</span></p>
+                                    <p><strong>Especialidades:</strong> <span id="prevEspecialidades">...</span></p>
+                                    <hr>
+                                    <h6>Hoja de Vida:</h6>
+                                    <div id="prevHojaVida" style="white-space: pre-line;">...</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Información del profesor -->
+            <div class="card mt-4">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0"><i class="fas fa-info-circle"></i> Información del Registro</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <p><strong>Fecha de creación:</strong> {{ profesor.created_at.strftime('%d/%m/%Y %H:%M') }}</p>
+                            {% if profesor.updated_at %}
+                            <p><strong>Última actualización:</strong> {{ profesor.updated_at.strftime('%d/%m/%Y %H:%M') }}</p>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-6">
+                            <p><strong>Estado:</strong> 
+                                <span class="badge bg-success">Activo</span>
+                            </p>
+                            <p><strong>ID en sistema:</strong> {{ profesor.id }}</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Actualizar previsualización en tiempo real
+    const inputs = ['codigo', 'nombre_completo', 'email', 'telefono', 'especialidades', 'hoja_vida'];
+    
+    inputs.forEach(inputId => {
+        const input = document.getElementById(inputId);
+        const previewElement = document.getElementById('prev' + inputId.charAt(0).toUpperCase() + inputId.slice(1));
+        
+        input.addEventListener('input', function() {
+            if (previewElement) {
+                previewElement.textContent = this.value || '(No especificado)';
+            }
+        });
+    });
+    
+    // Inicializar previsualización
+    inputs.forEach(inputId => {
+        const input = document.getElementById(inputId);
+        const previewElement = document.getElementById('prev' + inputId.charAt(0).toUpperCase() + inputId.slice(1));
+        
+        if (previewElement && input) {
+            previewElement.textContent = input.value || '(No especificado)';
+        }
+    });
+});
+</script>
+{% endblock %}
